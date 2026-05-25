@@ -1,0 +1,63 @@
+# Goal Description
+Build a small backend service simulating part of the There247 MVP workflow as a technical interview submission. The task requires a Node.js + TypeScript service that processes fake inbound call events via webhooks, prevents duplicates, generates a mock summary, triggers a mock SMS, and saves structural data cleanly. 
+
+Given the existing workspace (`jaspichatbot`) uses NestJS and Mongoose, this project will adopt a similar architectural backbone (NestJS, class-validator, Mongoose) to reflect a professional structure that is scalable and consistent.
+
+## User Review Required
+> [!IMPORTANT]
+> **Project Location:** 
+> Do you prefer creating this as a completely standalone codebase (e.g. at `/Users/hamzaali/Documents/there247-task`) so that it can be cleanly zipped/submitted without any monorepo boilerplate? Or should it reside inside `/Users/hamzaali/Documents/jaspichatbot/apps/there247-task`? A standalone repository is usually preferred for interview assignments.
+
+> [!TIP]
+> **Database for Reviewers:**
+> For interview reviewers, it is best to avoid complex setups. I propose providing a simple [docker-compose.yml](file:///Users/hamzaali/Documents/jaspichatbot/docker-compose.yml) for standard MongoDB, and falling back to Native/In-Memory structures (or MongoDB Memory Server) for E2E tests, ensuring the reviewer can run validations with purely `npm run test` and `npm run start:dev`. Let me know if you prefer a simpler database (like SQLite via TypeORM) instead of MongoDB.
+
+
+## Proposed Changes
+
+### 1. Initial Setup and Scaffolding
+- Generate a new NestJS app.
+- Provide a clear [README.md](file:///Users/hamzaali/Documents/jaspichatbot/README.md) with:
+  - Setup and running instructions.
+  - Instructions on testing.
+  - Estimated time tracking.
+  - The "Architecture/Scaling 100x" explanation markdown.
+- [docker-compose.yml](file:///Users/hamzaali/Documents/jaspichatbot/docker-compose.yml) providing a MongoDB database.
+
+### 2. NestJS Architecture
+Group files logically in the new repository.
+
+#### [NEW] `src/calls/` (Core Module)
+- **`calls.module.ts`**: Encapsulates the call domain.
+- **`calls.controller.ts`**: Exposes the Webhook `POST /webhook/calls` and retrieval `GET /calls` endpoints.
+- **`calls.service.ts`**: Contains business logic.
+- **`dto/inbound-call.dto.ts`**: Strongly typed interface and Class-Validator annotations to validate incoming payload.
+- **`schemas/call.schema.ts`**: Mongoose Schema representing a persisted Call Record. We will define an `idempotencyKey` field (or `callId`) heavily indexed as `unique` to enforce deduplication at the database level.
+
+#### [NEW] `src/mock-services/`
+- **`summary.service.ts`**: Service returning a mocked AI summary based on the length or details of the call properties.
+- **`notification.service.ts`**: Service firing a simulated SMS completion event (logging/printing out gracefully).
+
+#### [NEW] `src/common/`
+- **`filters/http-exception.filter.ts`**: Intercepts error logs consistently (and catches standard DB duplication errors (Code 11000 for MongoDB) to return custom, clean `200/2xx` acknowledgment responses for idempotency without exploding error stacks. 
+
+### 3. Architecture/Scaling Document
+#### [NEW] `ARCHITECTURE.md` (or in README)
+Will write a concise written explanation addressing scaling the volume by 100x (load balancers, queued processing via Kafka/Redis Streams, separating webhook ingestion from AI processing jobs, and auto-scaling).
+
+
+## Verification Plan
+
+### Automated Tests
+- Unit Tests: We will write Jest tests against `calls.service.ts` specifically verifying:
+  1. The schema validates inbound events.
+  2. Submitting duplicate payloads gracefully acknowledges via idempotency protections.
+  3. The mock summary and notification services get triggered successfully for new calls.
+- Run them simply via: `npm run test`.
+
+### Manual Verification
+- Start the server (`npm run start:dev` / `docker-compose up -d`).
+- Trigger Webhook payload via cURL/Postman with `Idempotency-Key` or matching `callId`.
+- Observe console output displaying mock SMS logic.
+- Poll the `GET /calls` endpoint and confirm the data persisted successfully with the mock summary patched in.
+
